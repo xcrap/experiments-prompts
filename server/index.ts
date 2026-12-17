@@ -4,10 +4,7 @@ import { handler } from './http'
 import { openLibrary } from './library'
 import { maxUpload } from '../src/library'
 
-const store = openLibrary(
-  process.env.DATA_DIR || join(import.meta.dir, '../data'),
-  process.env.SEED_EXAMPLES !== '0',
-)
+const store = openLibrary(process.env.DATA_DIR || join(import.meta.dir, '../data'))
 const server = Bun.serve({
   hostname: '127.0.0.1',
   port: Number(process.env.PORT ?? 4317),

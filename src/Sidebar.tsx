@@ -1,24 +1,23 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
-  LayoutGrid,
+  Layers3,
   Star,
   Clock3,
   Trash2,
   Folder,
+  FolderPlus,
   Plus,
   Hash,
   Settings2,
-  PanelLeft,
   Ellipsis,
   ChevronDown,
   X,
 } from 'lucide-react'
-import logo from './mark.svg'
 import type { Category, Prompt } from './library'
 import { swatch } from './ui'
 
 export type Section = 'All prompts' | 'Favorites' | 'Recent' | 'Trash'
-export const sections = { 'All prompts': LayoutGrid, Favorites: Star, Recent: Clock3, Trash: Trash2 }
+export const sections = { 'All prompts': Layers3, Favorites: Star, Recent: Clock3, Trash: Trash2 }
 export type View = { section: Section; category?: string; label?: string }
 interface Props {
   view: View
@@ -32,8 +31,23 @@ interface Props {
   mobile: boolean
 }
 
+function Group({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(true)
+  return (
+    <section className="nav-section">
+      <div className="group-strip">
+        <button aria-expanded={open} onClick={() => setOpen(!open)}>
+          <ChevronDown size={14} />
+          {title}
+        </button>
+        {action}
+      </div>
+      {open && <div className="nav-group">{children}</div>}
+    </section>
+  )
+}
+
 export function Sidebar({ view, active, labels, categories, go, onCategory, onSettings, toggle, mobile }: Props) {
-  const [expanded, setExpanded] = useState(false)
   const mainLink = (name: Section, count?: number) => {
     const Icon = sections[name]
     return (
@@ -50,31 +64,33 @@ export function Sidebar({ view, active, labels, categories, go, onCategory, onSe
   }
   return (
     <aside className="sidebar">
-      <div className="brand">
-        <img src={logo} width="30" height="30" alt="" />
-        Promptdeck
-        <button className="icon-button" title="Hide sidebar" aria-label="Hide sidebar" onClick={toggle}>
-          {mobile ? <X size={19} /> : <PanelLeft size={17} />}
+      {mobile && (
+        <button className="icon-button close-nav" aria-label="Hide sidebar" onClick={toggle}>
+          <X size={19} />
         </button>
-      </div>
+      )}
       <nav aria-label="Library">
-        <div className="nav-group">
+        <Group title="Library">
           {mainLink('All prompts', active.length)}
           {mainLink('Favorites', active.filter((p) => p.favorite).length)}
           {mainLink('Recent')}
-        </div>
-        <div className="nav-group">
-          <h2>
-            Categories
-            <button
-              className="icon-button"
-              title="New category"
-              aria-label="New category"
-              onClick={() => onCategory()}
-            >
-              <Plus size={17} />
-            </button>
-          </h2>
+          {mainLink('Trash')}
+        </Group>
+        <Group
+          title="Categories"
+          action={
+            categories.length > 0 && (
+              <button
+                className="icon-button"
+                title="New category"
+                aria-label="New category"
+                onClick={() => onCategory()}
+              >
+                <Plus size={16} />
+              </button>
+            )
+          }
+        >
           {categories.map((c) => (
             <div className="category-row" key={c.id}>
               <button
@@ -97,17 +113,16 @@ export function Sidebar({ view, active, labels, categories, go, onCategory, onSe
             </div>
           ))}
           {!categories.length && (
-            <button className="nav-row" onClick={() => onCategory()}>
-              <Plus />
+            <button className="nav-row add-folder" onClick={() => onCategory()}>
+              <FolderPlus />
               Add category
             </button>
           )}
-        </div>
+        </Group>
         {!!labels.length && (
-          <div className="nav-group">
-            <h2>Labels</h2>
+          <Group title="Labels">
             <div className="labels">
-              {labels.slice(0, expanded ? undefined : 7).map((l) => (
+              {labels.map((l) => (
                 <button
                   key={l}
                   className="tag"
@@ -120,25 +135,11 @@ export function Sidebar({ view, active, labels, categories, go, onCategory, onSe
                   <span className="ellipsis">{l}</span>
                 </button>
               ))}
-              {labels.length > 7 && (
-                <button
-                  className="tag show-more"
-                  aria-label={expanded ? 'Fewer labels' : 'Show all labels'}
-                  onClick={() => setExpanded(!expanded)}
-                >
-                  {expanded ? (
-                    <ChevronDown style={{ transform: 'rotate(180deg)' }} size={13} />
-                  ) : (
-                    '+' + (labels.length - 7)
-                  )}
-                </button>
-              )}
             </div>
-          </div>
+          </Group>
         )}
       </nav>
       <footer>
-        {mainLink('Trash')}
         <button className="nav-row" onClick={onSettings}>
           <Settings2 />
           Settings

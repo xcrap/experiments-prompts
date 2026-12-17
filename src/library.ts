@@ -34,7 +34,6 @@ export interface Draft {
 export interface Prompt extends Draft {
   id: string
   favorite: boolean
-  sample: boolean
   trashed: number | null
   created: number
   updated: number

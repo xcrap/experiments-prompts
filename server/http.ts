@@ -60,8 +60,6 @@ export function handler(store: Store) {
         store.category(parse(await req.text()), id)
       } else if (resource === 'categories' && method === 'DELETE' && id) {
         store.removeCategory(id)
-      } else if (resource === 'samples' && method === 'DELETE' && !id) {
-        store.removeSamples()
       } else if (resource !== 'library' || method !== 'GET' || id) {
         return invalid('Not found.', 404)
       }

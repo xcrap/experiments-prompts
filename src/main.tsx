@@ -5,7 +5,8 @@ import {
   Search,
   X,
   Menu,
-  PanelLeft,
+  PanelRight,
+  ChevronRight,
   SlidersHorizontal,
   Grid2X2,
   List,
@@ -17,13 +18,17 @@ import {
 } from 'lucide-react'
 import { kinds, unique, type Kind, type Library, type Category, type Prompt } from './library'
 import { Modal, Popup, Select, message, request, type Modify } from './ui'
+import logo from './mark.svg'
+import { PromptDial } from './PromptDial'
+import { TypeIcon } from './TypeIcon'
 import { Sidebar, type View } from './Sidebar'
 import { Card } from './Card'
 import { CategoryEditor, Editor, Viewer, Settings, Confirm } from './dialogs'
 import './styles.css'
 
 type Dialog =
-  | { type: 'edit'; prompt?: Prompt }
+  | { type: 'edit'; prompt?: Prompt; kind?: Kind }
+  | { type: 'picker' }
   | { type: 'view' | 'delete'; prompt: Prompt }
   | { type: 'category'; category?: Category }
   | { type: 'settings' }
@@ -44,25 +49,27 @@ function App() {
   const [withFiles, setWithFiles] = useState(false)
   const [sort, setSort] = useState<(typeof sorts)[number]>('Last edited')
   const [toast, setToast] = useState<{ text: string; undo?: () => void }>()
+  const workspace = useRef<HTMLElement>(null)
   const search = useRef<HTMLInputElement>(null)
-  const filters = Number(!!kind) + Number(!!model) + Number(withFiles)
+  const filters = Number(!!model) + Number(withFiles)
   const clearFilters = () => {
-    setKind('')
     setModel('')
     setWithFiles(false)
   }
   const go = (next: View) => {
     setView(next)
+    setKind('')
     setQuery('')
     clearFilters()
     setMobile(false)
-    window.scrollTo(0, 0)
+    workspace.current?.scrollTo(0, 0)
   }
   const show = (next: Dialog | null) => {
     setMobile(false)
     setDialog(next)
   }
   const close = () => setDialog(null)
+  const create = (kind: Kind) => show({ type: 'edit', kind })
   const notify = (text: string, undo?: () => void) => setToast({ text, undo })
   const modify: Modify = async (...args) => {
     const next = await request(...args)
@@ -101,34 +108,33 @@ function App() {
   const title = current?.name || (view.label && '#' + view.label) || view.section
   const trash = view.section === 'Trash'
   const term = query.trim().toLowerCase()
-  const results = (trash ? prompts.filter((p) => p.trashed) : active)
-    .filter((p) => {
-      if (view.section === 'Favorites' && !p.favorite) return false
-      if (view.section === 'Recent' && p.updated < Date.now() - 7 * 86400000) return false
-      if (current && p.category !== current.id) return false
-      if (view.label && !p.labels.some((l) => l.toLowerCase() === view.label!.toLowerCase())) return false
-      if (
-        (kind && p.kind !== kind) ||
-        (model && p.model.toLowerCase() !== model.toLowerCase()) ||
-        (withFiles && !p.media.length)
-      )
-        return false
-      return (
-        !term ||
-        [
-          p.title,
-          p.body,
-          p.model,
-          p.kind,
-          ...p.labels.map((l) => '#' + l),
-          categories.find((c) => c.id === p.category)?.name,
-          ...p.media.map((m) => m.name),
-        ]
-          .join(' ')
-          .toLowerCase()
-          .includes(term)
-      )
-    })
+  const collection = (trash ? prompts.filter((p) => p.trashed) : active).filter((p) => {
+    if (view.section === 'Favorites' && !p.favorite) return false
+    if (view.section === 'Recent' && p.updated < Date.now() - 7 * 86400000) return false
+    if (current && p.category !== current.id) return false
+    if (view.label && !p.labels.some((l) => l.toLowerCase() === view.label!.toLowerCase())) return false
+    if ((model && p.model.toLowerCase() !== model.toLowerCase()) || (withFiles && !p.media.length)) return false
+    return (
+      !term ||
+      [
+        p.title,
+        p.body,
+        p.model,
+        p.kind,
+        ...p.labels.map((l) => '#' + l),
+        categories.find((c) => c.id === p.category)?.name,
+        ...p.media.map((m) => m.name),
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(term)
+    )
+  })
+  useEffect(() => {
+    workspace.current?.scrollTo(0, 0)
+  }, [kind, query, model, withFiles, sort])
+  const results = collection
+    .filter((p) => !kind || p.kind === kind)
     .sort((a, b) => {
       switch (sort) {
         case 'Title A to Z':
@@ -159,89 +165,111 @@ function App() {
       onCategory={(category) => show({ type: 'category', category })}
       onSettings={() => show({ type: 'settings' })}
       mobile={mobile}
-      toggle={() => {
-        if (mobile) setMobile(false)
-        else {
-          setCollapsed(true)
-          localStorage.setItem('collapsed', 'true')
-        }
-      }}
+      toggle={() => setMobile(false)}
     />
   )
   return (
     <div className={'app' + (collapsed ? ' collapsed' : '')}>
-      {!collapsed && sidebar}
+      {!collapsed && !mobile && sidebar}
       {mobile && (
         <Modal title="Navigation" className="drawer" close={() => setMobile(false)}>
           {sidebar}
         </Modal>
       )}
-      <main>
-        <header className="top">
+      <header className="top">
+        <div className="brand">
+          <img src={logo} width="34" height="34" alt="" />
+          <span>Promptdeck</span>
+          <ChevronRight className="crumb" size={15} />
+          <div className="heading">
+            <h1 title={title} className="ellipsis">
+              {title}
+            </h1>
+            {current && (
+              <button
+                className="icon-button"
+                aria-label="Edit category"
+                onClick={() => show({ type: 'category', category: current })}
+              >
+                <Pencil size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="search">
+          <Search size={18} />
+          <input
+            ref={search}
+            type="search"
+            aria-label="Search prompts"
+            placeholder="Search prompts…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setQuery('')
+                search.current?.blur()
+              }
+            }}
+          />
+          {query ? (
+            <button className="icon-button" aria-label="Clear search" onClick={() => setQuery('')}>
+              <X size={15} />
+            </button>
+          ) : (
+            <kbd>{/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
+          )}
+        </div>
+        <div className="header-controls">
+          <div className="create-set">
+            <button className="create" title="New prompt (N)" onClick={() => show({ type: 'edit' })}>
+              <Plus size={17} />
+              New prompt
+            </button>
+            <button
+              className="choose-type"
+              aria-label="Choose prompt type"
+              title="Choose prompt type"
+              onClick={() => show({ type: 'picker' })}
+            >
+              <ChevronDown size={14} />
+            </button>
+          </div>
+          <button
+            className="icon-button toggle-nav"
+            aria-label={collapsed ? 'Show sidebar' : 'Hide sidebar'}
+            title={collapsed ? 'Show sidebar' : 'Hide sidebar'}
+            onClick={() => {
+              setCollapsed(!collapsed)
+              localStorage.setItem('collapsed', String(!collapsed))
+            }}
+          >
+            <PanelRight size={19} />
+          </button>
           <button className="icon-button mobile-nav" aria-label="Show navigation" onClick={() => setMobile(true)}>
             <Menu size={21} />
           </button>
-          {collapsed && (
-            <button
-              className="icon-button expand"
-              title="Show sidebar"
-              aria-label="Show sidebar"
-              onClick={() => {
-                setCollapsed(false)
-                localStorage.setItem('collapsed', 'false')
-              }}
-            >
-              <PanelLeft size={18} />
-            </button>
-          )}
-          <div className="search">
-            <Search size={18} />
-            <input
-              ref={search}
-              type="search"
-              aria-label="Search prompts"
-              placeholder="Search prompts..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  setQuery('')
-                  search.current?.blur()
-                }
-              }}
-            />
-            {query ? (
-              <button className="icon-button" aria-label="Clear search" onClick={() => setQuery('')}>
-                <X size={15} />
-              </button>
-            ) : (
-              <kbd>{/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
-            )}
-          </div>
-          <button className="primary create" onClick={() => show({ type: 'edit' })}>
-            <Plus size={18} />
-            New prompt
-          </button>
-        </header>
+        </div>
+      </header>
+      <main ref={workspace}>
         <section className="content" aria-label="Prompts">
           <div className="toolbar">
-            <div className="heading">
-              <h1 title={title} className="ellipsis">
-                {title}
-              </h1>
-              <span className="total" aria-live="polite">
-                {results.length}
-                <span className="sr-only"> prompts</span>
-              </span>
-              {current && (
-                <button
-                  className="icon-button"
-                  aria-label="Edit category"
-                  onClick={() => show({ type: 'category', category: current })}
-                >
-                  <Pencil size={15} />
-                </button>
-              )}
+            <div className="quick-types" role="group" aria-label="Filter by prompt type">
+              {(['', ...kinds] as const).map((type) => {
+                const count = type ? collection.filter((p) => p.kind === type).length : collection.length
+                return (
+                  <button
+                    key={type || 'all'}
+                    aria-pressed={kind === type}
+                    aria-label={type || 'All'}
+                    onClick={() => setKind(type)}
+                  >
+                    <TypeIcon kind={type} />
+                    {type || 'All'}
+                    {collection.length > 0 && <span className="type-count">{count}</span>}
+                  </button>
+                )
+              })}
             </div>
             <div className="tools">
               <Popup
@@ -251,7 +279,8 @@ function App() {
                 trigger={
                   <>
                     <SlidersHorizontal size={16} />
-                    Filters{filters > 0 && <span>{filters}</span>}
+                    <span className="tool-label">Filters</span>
+                    {filters > 0 && <span>{filters}</span>}
                   </>
                 }
               >
@@ -263,17 +292,6 @@ function App() {
                         Reset
                       </button>
                     </header>
-                    <span>Prompt type</span>
-                    <div className="segments">
-                      <button aria-pressed={!kind} onClick={() => setKind('')}>
-                        All
-                      </button>
-                      {kinds.map((k) => (
-                        <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>
-                          {k}
-                        </button>
-                      ))}
-                    </div>
                     <span>Model</span>
                     <Select label="Filter by model" value={model} change={setModel}>
                       <option value="">All models</option>
@@ -298,7 +316,7 @@ function App() {
                 trigger={
                   <>
                     <ArrowDownWideNarrow size={17} />
-                    {sort}
+                    <span className="tool-label">{sort}</span>
                     <ChevronDown size={14} />
                   </>
                 }
@@ -339,15 +357,26 @@ function App() {
               </div>
             </div>
           </div>
+          {(current || view.label || view.section !== 'All prompts') && (
+            <div className="mobile-context">
+              <button className="tag" onClick={() => go(all)}>
+                <span className="ellipsis">{title}</span>
+                <X size={13} />
+              </button>
+              {current && (
+                <button
+                  className="icon-button"
+                  aria-label="Edit category"
+                  onClick={() => show({ type: 'category', category: current })}
+                >
+                  <Pencil size={14} />
+                </button>
+              )}
+            </div>
+          )}
           {view.section === 'Recent' && <p className="hint">Prompts edited in the past seven days</p>}
           {filters > 0 && (
             <div className="active-filters">
-              {kind && (
-                <button className="tag" onClick={() => setKind('')}>
-                  {kind}
-                  <X size={12} />
-                </button>
-              )}
               {model && (
                 <button className="tag" onClick={() => setModel('')}>
                   {model}
@@ -362,6 +391,9 @@ function App() {
               )}
             </div>
           )}
+          <span className="sr-only" role="status">
+            {results.length} prompts
+          </span>
           {!!results.length ? (
             <div className={'cards ' + layout}>
               {results.map((p) => (
@@ -378,6 +410,17 @@ function App() {
                 />
               ))}
             </div>
+          ) : library && !error && !term && !filters && !trash && view.section !== 'Favorites' ? (
+            <div className="blank-library">
+              <h2>
+                {kind
+                  ? 'No ' + kind.toLowerCase() + ' prompts here yet'
+                  : active.length
+                    ? 'No prompts here yet'
+                    : 'Create your first prompt'}
+              </h2>
+              <PromptDial key={kind} initial={kind || 'Text'} create={create} />
+            </div>
           ) : (
             <div className="empty">
               <FolderOpen size={36} />
@@ -385,7 +428,7 @@ function App() {
                 {error ||
                   (!library
                     ? 'Loading…'
-                    : term || filters
+                    : term || filters || kind
                       ? 'No matching prompts'
                       : trash
                         ? 'Trash is empty'
@@ -399,24 +442,23 @@ function App() {
                 </button>
               ) : (
                 !!library &&
-                (filters || term ? (
+                (filters || term || kind ? (
                   <button className="secondary" onClick={() => go(view)}>
                     Clear search and filters
                   </button>
                 ) : view.section === 'Favorites' ? (
                   <p>Star a prompt to keep it here.</p>
-                ) : (
-                  !trash && (
-                    <button className="secondary" onClick={() => show({ type: 'edit' })}>
-                      Create a prompt
-                    </button>
-                  )
-                ))
+                ) : null)
               )}
             </div>
           )}
         </section>
       </main>
+      {dialog?.type === 'picker' && (
+        <Modal title="New prompt" className="dial-picker" close={close}>
+          <PromptDial initial={kind || 'Text'} create={create} modal />
+        </Modal>
+      )}
       {dialog?.type === 'edit' && (
         <Editor
           prompt={dialog.prompt}
@@ -428,10 +470,11 @@ function App() {
           initial={{
             category: current?.id || null,
             labels: view.label ? [view.label] : [],
-            kind: kind || 'Text',
+            kind: dialog.kind || kind || 'Text',
             model,
           }}
-          saved={() => {
+          saved={(savedKind) => {
+            if (kind && kind !== savedKind) setKind(savedKind)
             close()
             if (trash || (view.section === 'Favorites' && !dialog.prompt)) go(all)
             else {
@@ -479,18 +522,7 @@ function App() {
           }}
         />
       )}
-      {dialog?.type === 'settings' && (
-        <Settings
-          samples={prompts.filter((p) => p.sample).length}
-          close={close}
-          clear={async () => {
-            await modify('samples', 'DELETE')
-            go(all)
-            close()
-            notify('Starter prompts removed')
-          }}
-        />
-      )}
+      {dialog?.type === 'settings' && <Settings close={close} />}
       <div role="status" className={'toast' + (toast ? ' visible' : '')}>
         {toast?.text}
         {toast?.undo && (

@@ -1,0 +1,266 @@
+.composer {
+  width: min(100%, clamp(510px, 42vw, 674px));
+  margin-inline: auto;
+  container-type: inline-size;
+}
+.mechanism {
+  width: 100%;
+  aspect-ratio: 606/320;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mechanism::before {
+  content: '';
+  position: absolute;
+  inset: -25% -10%;
+  background: radial-gradient(closest-side at 36% 52%, #af9fd715, transparent);
+  pointer-events: none;
+}
+.connections,
+.rim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.connections {
+  color: #54545e;
+}
+.connections .connected {
+  color: #cfb7fd;
+  filter: drop-shadow(0 0 5px #b084fa66);
+}
+.dial {
+  position: relative;
+  width: 52.805%;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle, #131316 0 42%, #1e1e21 55%, transparent 69%);
+}
+.rim {
+  filter: drop-shadow(0 7px 8px #0006);
+}
+.selector {
+  transform-origin: 160px 160px;
+  transform: rotate(var(--angle));
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pin {
+  filter: drop-shadow(0 0 4px #b778ff);
+}
+.bezel,
+.cap {
+  position: absolute;
+  border-radius: 50%;
+}
+.bezel {
+  inset: 25.5%;
+  background:
+    repeating-radial-gradient(circle, #ffffff0d 0 1px, #00000008 1px 2px),
+    conic-gradient(from 25deg, #f9eee9, #a6a6aa, #ededf2, #aba9ab, #f6f5f8, #b1b1b4, #f9eee9);
+  box-shadow:
+    inset 0 1px 2px #fff,
+    0 1px 1px 2px #101012,
+    0 -2px 13px #ffe2cc20,
+    0 9px 24px #0009;
+}
+.bezel::before {
+  content: '';
+  position: absolute;
+  inset: 10%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#48484e 0deg 1.15deg, #c8c8cf 1.7deg 3.5deg);
+  box-shadow: 0 2px 7px #0007;
+}
+.cap {
+  inset: 31.5%;
+  color: #2b2b30;
+  background: linear-gradient(145deg, #fff, #d5d5db 64%, #f4f4f6);
+  box-shadow:
+    inset 0 0 0 1px #fff9,
+    inset 0 0 0 3px #c5c5ce,
+    inset 0 0 0 4px #fbfbfd,
+    0 0 0 1px #36363b,
+    0 3px 4px #1119;
+  touch-action: none;
+}
+.cap:before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: inherit;
+  background:
+    repeating-radial-gradient(circle, #fff1 0 1px, #00000005 1px 2px), linear-gradient(136deg, #d9d9dd, #fafafa);
+  border: 1px solid #2222;
+}
+.cap:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform: rotate(var(--angle));
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  background: radial-gradient(circle at 87% 50%, #6e577b 0 1.5%, #fff 2.4%, transparent 3%);
+}
+.cap:focus-visible {
+  outline-offset: 1.75cqw;
+}
+.cap .lucide {
+  position: relative;
+  width: 28%;
+  height: 28%;
+  stroke-width: 1.45;
+  filter: drop-shadow(0 1px 0 white);
+}
+.cap:hover:before {
+  background: #f8f8fb;
+}
+.cap:active {
+  box-shadow:
+    0 0 0 2px #6b6b72,
+    inset 0 2px 6px #0004;
+}
+.dial-type {
+  position: absolute;
+  translate: -50% -50%;
+  width: 17%;
+  aspect-ratio: 1;
+  color: #aaa9b1;
+  border-radius: 50%;
+}
+.dial-type[data-active='true'] {
+  color: #f8f5ff;
+  --ink: #d7bcff;
+}
+.dial-type svg {
+  width: 44%;
+  height: 44%;
+}
+.targets {
+  width: 38.62%;
+  height: 93%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.target {
+  height: 25.5%;
+  width: 90%;
+  gap: 2.1cqw;
+  padding: 0 2.65cqw;
+  border-radius: 2.25cqw;
+  color: #bebdc5;
+  font-size: clamp(14px, 2.7cqw, 18px);
+  font-weight: 490;
+  letter-spacing: -0.02em;
+  border: 1px solid #ffffff0f;
+  background: linear-gradient(115deg, #2c2c31, #232326);
+  box-shadow:
+    inset 0 1px 0 #ffffff09,
+    0 7px 13px #0002;
+}
+.target:nth-child(2) {
+  margin-left: 9%;
+}
+.target .type-glyph {
+  color: #a5a4af;
+  width: 4cqw;
+  height: 4cqw;
+}
+.target .lucide {
+  margin-left: auto;
+  color: #72717e;
+}
+.target[data-active='true'] {
+  background: linear-gradient(117deg, #39373f, #323137 60%, #2b2a31);
+  border-color: #c5b2f552;
+  color: #fff;
+  --ink: #d8b8ff;
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    0 10px 24px #0004,
+    0 0 24px #bb8bfa09;
+}
+.target[data-active='true'] .type-glyph {
+  color: #ebebef;
+}
+.target[data-active='true'] .lucide {
+  color: #dfcdfa;
+}
+.dial-keys {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6cqw;
+  color: #9796a1;
+  font-size: 12px;
+}
+.dial-keys kbd {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 21px;
+  padding: 0;
+}
+.dial-keys kbd:last-child {
+  margin-left: 18px;
+}
+.dial-keys kbd:not(:first-child) {
+  margin-right: 4px;
+}
+dialog.dial-picker {
+  width: min(750px, calc(100% - 24px));
+  background: radial-gradient(ellipse at 38% 38%, #27272c, #18181b 75%);
+}
+.dial-picker .composer {
+  margin-block: 28px 42px;
+}
+@container (max-width:470px) {
+  .mechanism {
+    aspect-ratio: auto;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .connections,
+  .dial-keys {
+    display: none;
+  }
+  .dial {
+    width: min(61cqw, 220px);
+  }
+  .targets {
+    width: min(100%, 310px);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .target {
+    margin: 0 !important;
+    width: 100%;
+    height: auto;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 12px;
+    line-height: 1.2;
+    padding: 14px 0;
+    border-radius: 13px;
+  }
+  .target .type-glyph {
+    width: 24px;
+    height: 24px;
+  }
+  .target .lucide {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .dial-keys {
+    display: none;
+  }
+}

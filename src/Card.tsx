@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Ellipsis, Star, Trash2, Pencil, Play, RotateCcw, Paperclip, Download } from 'lucide-react'
-import { Artwork } from './Artwork'
 import { CopyButton, KindBadge, Model, Popup, isVideo, mediaUrl } from './ui'
 import type { Prompt } from './library'
 
@@ -18,6 +17,7 @@ export function Card({ prompt: p, open, edit, favorite, trash, remove }: Props) 
   const [duration, setDuration] = useState(0)
   const [failed, setFailed] = useState('')
   const video = cover && isVideo(cover)
+  const note = !cover || failed === cover.id
   const more = (
     <Popup className="icon-button" trigger={<Ellipsis size={19} />} label={'Options for ' + p.title}>
       {(close) => (
@@ -88,11 +88,9 @@ export function Card({ prompt: p, open, edit, favorite, trash, remove }: Props) 
     </Popup>
   )
   return (
-    <article className="card">
+    <article className={note ? 'card note' : 'card'}>
       <div className="preview">
-        {!cover || failed === cover.id ? (
-          <Artwork title={p.title} model={p.model} />
-        ) : video ? (
+        {note ? null : video ? (
           <video
             key={cover.id}
             aria-hidden="true"
@@ -134,8 +132,27 @@ export function Card({ prompt: p, open, edit, favorite, trash, remove }: Props) 
         </h2>
         <p>{p.body || p.media.map((m) => m.name).join(', ')}</p>
       </div>
+      {p.labels.length > 0 && (
+        <div className="note-labels">
+          {p.labels.slice(0, 3).map((l) => (
+            <span className="ellipsis" key={l}>
+              #{l}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="card-foot">
-        <Model name={p.model} />
+        {p.model ? (
+          <Model name={p.model} />
+        ) : (
+          <time className="model" dateTime={new Date(p.updated).toISOString()}>
+            {new Date(p.updated).toLocaleDateString(undefined, {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })}
+          </time>
+        )}
         <div className="actions">
           {p.trashed ? (
             <button className="icon-button" title="Restore" aria-label="Restore" onClick={trash}>

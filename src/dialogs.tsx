@@ -1,3 +1,4 @@
+import { TypeIcon } from './TypeIcon'
 import { useState, useRef, useEffect, type FormEvent } from 'react'
 import {
   Check,
@@ -22,19 +23,7 @@ import {
   type Media,
   type Category,
 } from './library'
-import {
-  Modal,
-  Model,
-  CopyButton,
-  KindBadge,
-  Select,
-  isVideo,
-  mediaUrl,
-  message,
-  swatch,
-  types,
-  type Modify,
-} from './ui'
+import { Modal, Model, CopyButton, KindBadge, Select, isVideo, mediaUrl, message, swatch, type Modify } from './ui'
 
 type Close = { close: () => void }
 export function Confirm({
@@ -345,7 +334,7 @@ interface EditorProps extends Close {
   labels: string[]
   models: string[]
   modify: Modify
-  saved: () => void
+  saved: (kind: Draft['kind']) => void
 }
 export function Editor({ prompt, categories, initial, labels, models, modify, close, saved }: EditorProps) {
   const [draft, setDraft] = useState<Draft>(prompt || { ...initial, title: '', body: '' })
@@ -423,7 +412,7 @@ export function Editor({ prompt, categories, initial, labels, models, modify, cl
     setError('')
     try {
       await modify(prompt ? 'prompts/' + prompt.id : 'prompts', prompt ? 'PUT' : 'POST', form)
-      saved()
+      saved(draft.kind)
     } catch (e) {
       setError(message(e))
       setBusy(false)
@@ -447,144 +436,160 @@ export function Editor({ prompt, categories, initial, labels, models, modify, cl
         }}
       >
         <fieldset disabled={busy} className="dialog-content">
-          <div className="segments kinds" role="group" aria-label="Prompt type">
-            {kinds.map((k) => {
-              const Icon = types[k]
-              return (
-                <button type="button" key={k} aria-pressed={draft.kind === k} onClick={() => update({ kind: k })}>
-                  <Icon size={16} />
-                  {k}
-                </button>
-              )
-            })}
-          </div>
-          <label>
-            Title
-            <input
-              maxLength={160}
-              data-focus
-              value={draft.title}
-              placeholder="Name your prompt"
-              onChange={(e) => update({ title: e.target.value })}
-            />
-          </label>
-          <label>
-            Prompt
-            <textarea
-              maxLength={200000}
-              placeholder="Write or paste your prompt…"
-              rows={5}
-              value={draft.body}
-              onChange={(e) => update({ body: e.target.value })}
-            />
-          </label>
-          <div className="fields">
-            <ModelInput
-              models={unique([...choices[draft.kind], ...models])}
-              value={draft.model}
-              change={(model) => update({ model })}
-            />
-            <div className="category-input">
-              <label>Category</label>
-              <Select
-                value={draft.category || ''}
-                label="Category"
-                change={(v) => {
-                  if (v === 'new') setNewCategory(true)
-                  else update({ category: v || null })
+          <div className="writing-pane">
+            <div className="draft-text">
+              <label>
+                <span className="sr-only">Title</span>
+                <input
+                  maxLength={160}
+                  data-focus
+                  value={draft.title}
+                  placeholder="Untitled prompt"
+                  onChange={(e) => update({ title: e.target.value })}
+                />
+              </label>
+              <label>
+                <span className="sr-only">Prompt</span>
+                <textarea
+                  maxLength={200000}
+                  placeholder="Write or paste your prompt…"
+                  rows={8}
+                  value={draft.body}
+                  onChange={(e) => update({ body: e.target.value })}
+                />
+              </label>
+              <div className="length" aria-hidden="true">
+                {draft.body.length.toLocaleString()} {draft.body.length === 1 ? 'character' : 'characters'}
+              </div>
+            </div>
+            <div className="attachments">
+              <input
+                ref={picker}
+                type="file"
+                aria-label="Upload attachments"
+                hidden
+                multiple
+                accept={mediaTypes.join(',')}
+                onChange={(e) => {
+                  attach(e.target.files)
+                  e.target.value = ''
                 }}
+              />
+              <button
+                type="button"
+                className={'drop' + (dragging ? ' over' : '')}
+                onClick={() => picker.current?.click()}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  setDragging(false)
+                  attach(e.dataTransfer.files)
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  setDragging(true)
+                }}
+                onDragLeave={() => setDragging(false)}
               >
-                <option value="">Uncategorized</option>
-                {categories.map((c) => (
-                  <option value={c.id} key={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-                <option value="new">+ New category</option>
-              </Select>
+                <ImagePlus size={20} />
+                <span>
+                  <strong>Attach images or videos</strong> or drop them here
+                </span>
+              </button>
+              {items.length > 0 && (
+                <div className="thumbnails">
+                  {items.map((item, i) => (
+                    <div className="thumbnail" key={item.url}>
+                      <button
+                        type="button"
+                        className="thumb"
+                        title={i ? 'Make cover' : item.file.name}
+                        aria-label={i ? 'Make ' + item.file.name + ' the cover' : 'Cover ' + item.file.name}
+                        onClick={() => {
+                          setItems([item, ...items.filter((v) => v !== item)])
+                          setDirty(true)
+                        }}
+                      >
+                        {item.video ? (
+                          <video muted playsInline src={item.url + '#t=0.1'} />
+                        ) : (
+                          <img alt="" src={item.url} />
+                        )}
+                        {i === 0 && <small>Cover</small>}
+                      </button>
+                      <button
+                        type="button"
+                        className="remove-file"
+                        aria-label={'Remove ' + item.file.name}
+                        onClick={() => {
+                          if (item.file instanceof File) {
+                            URL.revokeObjectURL(item.url)
+                            urls.current.delete(item.url)
+                          }
+                          setItems(items.filter((v) => v !== item))
+                          setDirty(true)
+                        }}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {items.length > 1 && <small>Select a thumbnail to change the cover.</small>}
             </div>
           </div>
-          <LabelInput
-            labels={draft.labels}
-            setLabels={(labels) => update({ labels })}
-            suggestions={labels}
-            value={label}
-            change={setLabel}
-          />
-          <div className="attachments">
-            <input
-              ref={picker}
-              type="file"
-              aria-label="Upload attachments"
-              hidden
-              multiple
-              accept={mediaTypes.join(',')}
-              onChange={(e) => {
-                attach(e.target.files)
-                e.target.value = ''
-              }}
-            />
-            <button
-              type="button"
-              className={'drop' + (dragging ? ' over' : '')}
-              onClick={() => picker.current?.click()}
-              onDrop={(e) => {
-                e.preventDefault()
-                setDragging(false)
-                attach(e.dataTransfer.files)
-              }}
-              onDragOver={(e) => {
-                e.preventDefault()
-                setDragging(true)
-              }}
-              onDragLeave={() => setDragging(false)}
-            >
-              <ImagePlus size={20} />
-              <span>
-                <strong>Attach images or videos</strong> or drop them here
-              </span>
-            </button>
-            {items.length > 0 && (
-              <div className="thumbnails">
-                {items.map((item, i) => (
-                  <div className="thumbnail" key={item.url}>
+          <div className="details-pane">
+            <div className="kind-select">
+              <div>Prompt type</div>
+              <div className="segments kinds" role="group" aria-label="Prompt type">
+                {kinds.map((k) => {
+                  return (
                     <button
                       type="button"
-                      className="thumb"
-                      title={i ? 'Make cover' : item.file.name}
-                      aria-label={i ? 'Make ' + item.file.name + ' the cover' : 'Cover ' + item.file.name}
-                      onClick={() => {
-                        setItems([item, ...items.filter((v) => v !== item)])
-                        setDirty(true)
-                      }}
+                      key={k}
+                      aria-pressed={draft.kind === k}
+                      onClick={() => update({ kind: k })}
                     >
-                      {item.video ? (
-                        <video muted playsInline src={item.url + '#t=0.1'} />
-                      ) : (
-                        <img alt="" src={item.url} />
-                      )}
-                      {i === 0 && <small>Cover</small>}
+                      <TypeIcon kind={k} />
+                      {k}
                     </button>
-                    <button
-                      type="button"
-                      className="remove-file"
-                      aria-label={'Remove ' + item.file.name}
-                      onClick={() => {
-                        if (item.file instanceof File) {
-                          URL.revokeObjectURL(item.url)
-                          urls.current.delete(item.url)
-                        }
-                        setItems(items.filter((v) => v !== item))
-                        setDirty(true)
-                      }}
-                    >
-                      <X size={13} />
-                    </button>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
-            )}
-            {items.length > 1 && <small>Select a thumbnail to change the cover.</small>}
+            </div>
+            <div className="fields">
+              <ModelInput
+                models={unique([...choices[draft.kind], ...models])}
+                value={draft.model}
+                change={(model) => update({ model })}
+              />
+              <div className="category-input">
+                <label>Category</label>
+                <Select
+                  value={draft.category || ''}
+                  label="Category"
+                  change={(v) => {
+                    if (v === 'new') setNewCategory(true)
+                    else update({ category: v || null })
+                  }}
+                >
+                  <option value="">Uncategorized</option>
+                  {categories.map((c) => (
+                    <option value={c.id} key={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                  <option value="new">+ New category</option>
+                </Select>
+              </div>
+            </div>
+            <LabelInput
+              labels={draft.labels}
+              setLabels={(labels) => update({ labels })}
+              suggestions={labels}
+              value={label}
+              change={setLabel}
+            />
           </div>
         </fieldset>
         {error && (
@@ -732,8 +737,7 @@ export function Viewer({
   )
 }
 
-export function Settings({ samples, close, clear }: Close & { samples: number; clear: () => Promise<void> }) {
-  const [confirm, setConfirm] = useState(false)
+export function Settings({ close }: Close) {
   return (
     <Modal title="Settings" close={close} className="small">
       <div className="dialog-content settings">
@@ -756,28 +760,7 @@ export function Settings({ samples, close, clear }: Close & { samples: number; c
             Save prompt <kbd>{/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} Enter</kbd>
           </p>
         </section>
-        {!!samples && (
-          <section>
-            <h2>Starter collection</h2>
-            <p>
-              Remove the {samples} original {samples === 1 ? 'example' : 'examples'} and their attachments. Prompts
-              you created or edited will stay.
-            </p>
-            <button className="secondary danger-text" onClick={() => setConfirm(true)}>
-              Remove examples
-            </button>
-          </section>
-        )}
       </div>
-      {confirm && (
-        <Confirm
-          title="Remove starter prompts?"
-          action="Remove examples"
-          description="This permanently removes the unedited examples and their files, including any in Favorites and Trash."
-          close={() => setConfirm(false)}
-          confirm={clear}
-        />
-      )}
     </Modal>
   )
 }

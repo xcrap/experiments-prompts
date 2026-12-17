@@ -1,5 +1,5 @@
 import { Database } from 'bun:sqlite'
-import { copyFileSync, mkdirSync, rmSync, statSync } from 'node:fs'
+import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileTypeFromBuffer } from 'file-type'
 import {
@@ -13,7 +13,6 @@ import {
   type Media,
   type Prompt,
 } from '../src/library'
-import { categories, starter } from './starter'
 
 export class RequestError extends Error {
   constructor(
@@ -41,14 +40,13 @@ export function parse(text: string) {
   throw new RequestError('Invalid data.')
 }
 
-type Row = Omit<Prompt, 'labels' | 'favorite' | 'sample' | 'media'> & {
+type Row = Omit<Prompt, 'labels' | 'favorite' | 'media'> & {
   labels: string
   favorite: number
-  sample: number
 }
 const uuid = () => crypto.randomUUID()
 
-export function openLibrary(root: string, examples: boolean) {
+export function openLibrary(root: string) {
   const uploads = join(root, 'media')
   const path = (id: string) => join(uploads, id)
   mkdirSync(uploads, { recursive: true })
@@ -63,7 +61,7 @@ export function openLibrary(root: string, examples: boolean) {
     CREATE TABLE IF NOT EXISTS prompts (
       id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, kind TEXT NOT NULL,
       model TEXT NOT NULL, category TEXT REFERENCES categories(id) ON DELETE SET NULL,
-      labels TEXT NOT NULL, favorite INTEGER NOT NULL, sample INTEGER NOT NULL,
+      labels TEXT NOT NULL, favorite INTEGER NOT NULL,
       created INTEGER NOT NULL, updated INTEGER NOT NULL, trashed INTEGER
     ) STRICT;
     CREATE TABLE IF NOT EXISTS attachments (
@@ -82,9 +80,9 @@ export function openLibrary(root: string, examples: boolean) {
   }
   function saveRow(p: Prompt) {
     db.query(
-      `INSERT INTO prompts VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+      `INSERT INTO prompts (id,title,body,kind,model,category,labels,favorite,created,updated,trashed) VALUES(?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET title=excluded.title,body=excluded.body,kind=excluded.kind,
-      model=excluded.model,category=excluded.category,labels=excluded.labels,sample=excluded.sample,updated=excluded.updated`,
+      model=excluded.model,category=excluded.category,labels=excluded.labels,updated=excluded.updated`,
     ).run(
       p.id,
       p.title,
@@ -94,7 +92,6 @@ export function openLibrary(root: string, examples: boolean) {
       p.category,
       JSON.stringify(p.labels),
       +p.favorite,
-      +p.sample,
       p.created,
       p.updated,
       p.trashed,
@@ -105,37 +102,34 @@ export function openLibrary(root: string, examples: boolean) {
     )
   }
 
-  db.transaction(() => {
-    if (db.query<{ user_version: number }, []>('PRAGMA user_version').get()!.user_version) return
-    if (examples) {
-      categories.forEach((c) => db.query('INSERT INTO categories VALUES(?,?,?)').run(c.id, c.name, c.color))
-      starter.forEach(({ file, favorite, ...draft }, i) => {
-        const media: Media[] = []
-        if (file) {
-          const id = uuid()
-          copyFileSync(join(import.meta.dir, '../samples', file), path(id))
-          media.push({
-            id,
-            name: file,
-            size: statSync(path(id)).size,
-            mime: file.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg',
-          })
-        }
-        const time = Date.now() - (1 + i * 7) * 3600000
-        saveRow({
-          ...draft,
-          id: uuid(),
-          created: time,
-          updated: time,
-          trashed: null,
-          favorite: !!favorite,
-          sample: true,
-          media,
-        })
-      })
-    }
-    db.exec('PRAGMA user_version=1')
-  }).immediate()
+  // Version 1 marked every edited prompt as user content, even if it began as a built-in prompt.
+  const obsolete = db
+    .transaction(() => {
+      const version = db.query<{ user_version: number }, []>('PRAGMA user_version').get()!.user_version
+      if (version >= 2) return []
+      let removed: Media[] = []
+      if (version === 1) {
+        removed = db
+          .query<Media, []>(
+            'SELECT id,name,mime,size FROM attachments WHERE prompt IN (SELECT id FROM prompts WHERE sample=1)',
+          )
+          .all()
+        db.exec(`
+        DELETE FROM prompts WHERE sample=1;
+        ALTER TABLE prompts DROP COLUMN sample;
+        DELETE FROM categories WHERE id=lower(name)
+          AND (name COLLATE BINARY, color) IN (
+            ('Photography','#b79bfa'), ('Writing','#81b3ff'), ('Design','#efa782'),
+            ('Development','#76cdb5'), ('Cinematography','#ee95bd')
+          )
+          AND NOT EXISTS (SELECT 1 FROM prompts WHERE category=categories.id);
+      `)
+      }
+      db.exec('PRAGMA user_version=2')
+      return removed
+    })
+    .immediate()
+  cleanup(obsolete)
 
   function read(): Library {
     const prompts = db
@@ -145,7 +139,6 @@ export function openLibrary(root: string, examples: boolean) {
         ...row,
         labels: JSON.parse(row.labels) as string[],
         favorite: !!row.favorite,
-        sample: !!row.sample,
         media: listMedia(row.id),
       }))
     return { categories: listCategories(), prompts }
@@ -240,7 +233,6 @@ export function openLibrary(root: string, examples: boolean) {
         id: id || uuid(),
         created: old?.created ?? updated,
         updated,
-        sample: false,
         favorite: !!old?.favorite,
         trashed: null,
         media,
@@ -259,16 +251,11 @@ export function openLibrary(root: string, examples: boolean) {
       db.query('UPDATE prompts SET trashed=? WHERE id=?').run(input.trash ? Date.now() : null, id)
     else throw new RequestError('Unknown action.')
   }
-  function purge(ids: string[]) {
-    const files = ids.flatMap(listMedia)
-    db.transaction(() => {
-      for (const id of ids) db.query('DELETE FROM prompts WHERE id=?').run(id)
-    })()
-    cleanup(files)
-  }
   function remove(id: string) {
     check(find(id).trashed, 'Move the prompt to Trash first.')
-    purge([id])
+    const files = listMedia(id)
+    db.query('DELETE FROM prompts WHERE id=?').run(id)
+    cleanup(files)
   }
 
   return {
@@ -279,14 +266,6 @@ export function openLibrary(root: string, examples: boolean) {
     remove,
     removeCategory(id: string) {
       db.query('DELETE FROM categories WHERE id=?').run(id)
-    },
-    removeSamples() {
-      purge(
-        db
-          .query<{ id: string }, []>('SELECT id FROM prompts WHERE sample=1')
-          .all()
-          .map((p) => p.id),
-      )
     },
     file(id: string) {
       const row = db.query<{ mime: string }, [string]>('SELECT mime FROM attachments WHERE id=?').get(id)

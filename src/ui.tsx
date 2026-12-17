@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
-import { Box, Check, ChevronDown, Copy, ImageIcon, Text, Video, X } from 'lucide-react'
+import { Box, Check, ChevronDown, Copy, X } from 'lucide-react'
 import type { Kind, Library, Media } from './library'
 
-export const types = { Text, Image: ImageIcon, Video }
+import { TypeIcon } from './TypeIcon'
 export type Modify = (path: string, method: string, data?: object) => Promise<Library>
 export async function request(path: string, method = 'GET', data?: object): Promise<Library> {
   const response = await fetch('/api/' + path, {
@@ -48,10 +48,9 @@ export function Model({ name }: { name: string }) {
   )
 }
 export function KindBadge({ kind }: { kind: Kind }) {
-  const Icon = types[kind]
   return (
     <span className="kind-badge">
-      <Icon size={14} />
+      <TypeIcon kind={kind} />
       {kind}
     </span>
   )

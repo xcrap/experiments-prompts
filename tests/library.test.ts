@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite'
 import { afterEach, beforeEach, test, expect } from 'bun:test'
 import { mkdtempSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,7 +11,7 @@ let dir: string
 let store: ReturnType<typeof openLibrary>
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'promptdeck-test-'))
-  store = openLibrary(dir, false)
+  store = openLibrary(dir)
 })
 afterEach(() => {
   store.close()
@@ -35,15 +36,15 @@ const req = (path: string, method = 'GET', body?: FormData | string, headers = {
   handler(store)(
     new Request('http://127.0.0.1:4317/' + path, { method, body, headers: { 'X-Promptdeck': '1', ...headers } }),
   )
-const image = () => Bun.file('samples/alpine.jpg')
-const video = () => Bun.file('samples/city.mp4')
+const image = () => Bun.file('tests/fixtures/frame.jpg')
+const video = () => Bun.file('tests/fixtures/clip.mp4')
 const files = () => readdirSync(join(dir, 'media'))
 
 test('Mixed uploads survive restart, support seeking and keep the original bytes', async () => {
   const result = await req('api/prompts', 'POST', form(draft, image(), video()))
   expect(result.status).toBe(200)
   store.close()
-  store = openLibrary(dir, true)
+  store = openLibrary(dir)
   const { prompts } = (await (await req('api/library')).json()) as Library
   expect(prompts).toHaveLength(1)
   const p = prompts[0]
@@ -113,17 +114,33 @@ test('Reject empty content, spoofed files, foreign media references and cross-or
   expect((await post(form(draft, p.media[0].id))).status).toBe(400)
   expect(store.read().prompts).toHaveLength(1)
 })
-test('Starter cleanup preserves user content and never reseeds the library', async () => {
-  const other = join(dir, 'starter')
+test('A new library is empty and stays empty on restart', () => {
+  expect(store.read()).toEqual({ prompts: [], categories: [] })
   store.close()
-  store = openLibrary(other, true)
-  const p = store.read().prompts[0]
-  await store.save(form({ ...p, model: 'My model' }, p.media[0].id), p.id)
+  store = openLibrary(dir)
+  expect(store.read()).toEqual({ prompts: [], categories: [] })
+  expect(files()).toEqual([])
+})
+
+test('Upgrading only clears unchanged built-in records, preserving edits, media and categories', async () => {
+  await store.save(form(draft, image()))
+  const kept = store.read().prompts[0]
+  await store.save(form({ ...draft, title: 'Unused' }, video()))
+  store.close()
+  const db = new Database(join(dir, 'library.sqlite'))
+  db.exec(`
+    ALTER TABLE prompts ADD COLUMN sample INTEGER NOT NULL DEFAULT 0;
+    INSERT INTO categories VALUES ('writing','Writing','#81b3ff'), ('design','Design','#efa782'),
+      ('development','My renamed category','#76cdb5'), ('mine','Photography','#b79bfa');
+    UPDATE prompts SET sample=1, category='design' WHERE title='Unused';
+    UPDATE prompts SET category='writing' WHERE sample=0;
+    PRAGMA user_version=1;
+  `)
+  db.close()
+  store = openLibrary(dir)
+  expect(store.read().prompts).toEqual([{ ...kept, category: 'writing' }])
+  expect(store.read().categories.map((c) => c.id)).toEqual(['writing', 'development', 'mine'])
+  expect(files()).toEqual([kept.media[0].id])
   await store.save(form(draft))
-  store.removeSamples()
-  store.close()
-  store = openLibrary(other, true)
   expect(store.read().prompts).toHaveLength(2)
-  expect(store.read().prompts.some((p) => p.model === 'My model')).toBeTrue()
-  expect(readdirSync(join(other, 'media'))).toEqual([p.media[0].id])
 })
