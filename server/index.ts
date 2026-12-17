@@ -3,7 +3,9 @@ import home from '../index.html'
 import { handler } from './http'
 import { openLibrary } from './library'
 import { maxUpload } from '../src/library'
+import { authConfig } from './auth'
 
+const auth = authConfig(process.env)
 const store = openLibrary(process.env.DATA_DIR || join(import.meta.dir, '../data'))
 const server = Bun.serve({
   hostname: '127.0.0.1',
@@ -12,6 +14,6 @@ const server = Bun.serve({
   routes: { '/': home },
   maxRequestBodySize: maxUpload + 1024 * 1024,
   idleTimeout: 120,
-  fetch: handler(store),
+  fetch: handler(store, auth),
 })
 console.log('Promptdeck is running at ' + server.url)

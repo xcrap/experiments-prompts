@@ -1,0 +1,100 @@
+.session-loading,
+.sign-in {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 32px 20px max(32px, 10dvh);
+}
+.session-loading {
+  color: var(--muted);
+  animation: show-session 0.2s ease-out 0.3s backwards;
+}
+@keyframes show-session {
+  from {
+    opacity: 0;
+  }
+}
+.sign-in {
+  background: radial-gradient(ellipse at 50% 40%, #222226, #141416 65%, #101012);
+  border-radius: 0;
+  box-shadow: none;
+  text-align: center;
+}
+.sign-in::before {
+  mask-image: radial-gradient(ellipse at center, transparent 12%, #0009 40%, transparent 76%);
+}
+.sign-in section {
+  position: relative;
+  width: min(100%, 300px);
+}
+.sign-in-mark {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  margin: 0 auto 24px;
+  background: linear-gradient(145deg, #39393e, #252529);
+  box-shadow:
+    inset 0 1px 0 #ffffff26,
+    0 1px 1px #000b,
+    0 10px 24px #0005;
+}
+.sign-in-mark > *,
+.sign-in-mark::before {
+  grid-area: 1 / 1;
+}
+.sign-in-mark::before {
+  content: '';
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  background: url('./grain.svg'), linear-gradient(160deg, #37373d, #1d1d21);
+  box-shadow:
+    inset 0 1px 1px #ffffff42,
+    0 0 0 3px #131316,
+    0 1px 1px 3px #ffffff18,
+    0 4px 8px #0008;
+}
+.sign-in h1 {
+  font-size: 32px;
+  letter-spacing: -0.05em;
+  font-weight: 570;
+}
+.sign-in p {
+  margin: 8px auto 28px;
+  line-height: 1.55;
+}
+.sign-in p:not([role='alert']) {
+  color: #b7b7bf;
+}
+.sign-in-google {
+  height: 46px;
+  padding-inline: 24px;
+  gap: 12px;
+  border-radius: 11px;
+  background: #fff;
+  color: #1f1f1f;
+  font-weight: 520;
+  box-shadow:
+    inset 0 0 0 1px #0001,
+    0 1px 2px #0005,
+    0 6px 12px #0002;
+}
+.sign-in-google:hover {
+  background: #f1f4fa;
+}
+.session-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.session-account div {
+  min-width: 0;
+}
+.session-account + [role='alert'] {
+  margin-top: 12px;
+}

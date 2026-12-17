@@ -1,4 +1,5 @@
 import { TypeIcon } from './TypeIcon'
+import { Account } from './Session'
 import { useState, useRef, useEffect, type FormEvent } from 'react'
 import {
   Check,
@@ -737,17 +738,21 @@ export function Viewer({
   )
 }
 
-export function Settings({ close }: Close) {
+export function Settings({ close, email }: Close & { email: string | null }) {
   return (
     <Modal title="Settings" close={close} className="small">
       <div className="dialog-content settings">
-        <section>
-          <h2>Local library</h2>
-          <p>
-            Prompts and media are stored on this computer. To back up the library, stop the server and copy the
-            entire data folder.
-          </p>
-        </section>
+        {email ? (
+          <Account email={email} />
+        ) : (
+          <section>
+            <h2>Local library</h2>
+            <p>
+              Prompts and media are stored on this computer. To back up the library, stop the server and copy the
+              entire data folder.
+            </p>
+          </section>
+        )}
         <section>
           <h2>Keyboard shortcuts</h2>
           <p>

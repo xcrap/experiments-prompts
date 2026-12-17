@@ -68,6 +68,9 @@ export function openLibrary(root: string) {
       id TEXT PRIMARY KEY, prompt TEXT NOT NULL REFERENCES prompts(id) ON DELETE CASCADE,
       name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, position INTEGER NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY, scope TEXT NOT NULL, expires INTEGER NOT NULL
+    ) STRICT;
     CREATE INDEX IF NOT EXISTS media_order ON attachments(prompt, position);
   `)
   const listCategories = () => db.query<Category, []>('SELECT * FROM categories ORDER BY rowid').all()
@@ -259,6 +262,20 @@ export function openLibrary(root: string) {
   }
 
   return {
+    sessions: {
+      save(hash: string, scope: string, expires: number) {
+        db.query('DELETE FROM sessions WHERE expires <= ? OR scope != ?').run(Date.now(), scope)
+        db.query('INSERT INTO sessions VALUES (?,?,?)').run(hash, scope, expires)
+      },
+      valid(hash: string, scope: string) {
+        return !!db
+          .query('SELECT 1 FROM sessions WHERE token_hash = ? AND scope = ? AND expires > ?')
+          .get(hash, scope, Date.now())
+      },
+      revoke(hash: string) {
+        db.query('DELETE FROM sessions WHERE token_hash = ?').run(hash)
+      },
+    },
     read,
     save,
     change,

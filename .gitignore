@@ -4,6 +4,7 @@ data/
 *.sqlite-*
 dist/
 .env*
+client_secret_*.json
 .DS_Store
 playwright-report/
 test-results/

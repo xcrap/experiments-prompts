@@ -1,6 +1,8 @@
 import { join } from 'node:path'
 import { openLibrary, parse, RequestError } from './library'
 import { maxUpload } from '../src/library'
+import { authConfig, createGuard, type GoogleFetch } from './auth'
+import { chunkUploads } from './uploads'
 
 type Store = ReturnType<typeof openLibrary>
 const invalid = (error: string, status = 400) => Response.json({ error }, { status })
@@ -10,7 +12,7 @@ export function serveMedia(req: Request, file: Bun.BunFile) {
     'Content-Type': file.type,
     'Accept-Ranges': 'bytes',
     'X-Content-Type-Options': 'nosniff',
-    'Cache-Control': 'private, no-cache',
+    'Cache-Control': 'private, no-store',
     'Cross-Origin-Resource-Policy': 'same-origin',
   })
   const range = req.headers.get('range')
@@ -28,13 +30,14 @@ export function serveMedia(req: Request, file: Bun.BunFile) {
   return new Response(file.slice(start, end + 1), { status: 206, headers })
 }
 
-export function handler(store: Store) {
+export function handler(store: Store, config: ReturnType<typeof authConfig> = null, fetchGoogle?: GoogleFetch) {
+  const guard = createGuard(store.sessions, config, fetchGoogle)
+  const uploads = config && chunkUploads()
   return async (req: Request) => {
     try {
       const url = new URL(req.url)
-      const origin = req.headers.get('origin')
-      if (!['localhost', '127.0.0.1'].includes(url.hostname) || (origin && origin !== url.origin))
-        return invalid('Local access only.', 403)
+      const response = await guard(req, url)
+      if (response) return response
       const method = req.method
       const [, root, resource, id, ...extra] = url.pathname.split('/')
       if (extra.length) return invalid('Not found.', 404)
@@ -46,10 +49,14 @@ export function handler(store: Store) {
       }
       if (root !== 'api') return invalid('Not found.', 404)
       if (method !== 'GET' && req.headers.get('x-promptdeck') !== '1') return invalid('Use the local app.', 403)
+      if (uploads && resource === 'uploads' && method === 'DELETE' && id) return uploads.cancel(req, id)
       if (resource === 'prompts' && ((method === 'POST' && !id) || (method === 'PUT' && id))) {
         if (Number(req.headers.get('content-length')) > maxUpload + 1024 * 1024)
           return invalid('Upload up to 256 MB at once.', 413)
-        const form = await req.formData().catch(() => null)
+        const chunked = req.headers.has('x-promptdeck-upload')
+        if (chunked && !uploads) return invalid('Chunk uploads require sign in.', 403)
+        const form = chunked ? await uploads!.receive(req, url.pathname) : await req.formData().catch(() => null)
+        if (form instanceof Response) return form
         if (!form) return invalid('Invalid form.')
         await store.save(form, id)
       } else if (resource === 'prompts' && method === 'PATCH' && id) {

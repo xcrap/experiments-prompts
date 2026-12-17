@@ -19,6 +19,7 @@ import {
 import { kinds, unique, type Kind, type Library, type Category, type Prompt } from './library'
 import { Modal, Popup, Select, message, request, type Modify } from './ui'
 import logo from './mark.svg'
+import { SessionGate } from './Session'
 import { PromptDial } from './PromptDial'
 import { TypeIcon } from './TypeIcon'
 import { Sidebar, type View } from './Sidebar'
@@ -35,7 +36,7 @@ type Dialog =
 
 const sorts = ['Last edited', 'Newest first', 'Oldest first', 'Title A to Z'] as const
 const all: View = { section: 'All prompts' }
-function App() {
+function App({ email }: { email: string | null }) {
   const [library, setLibrary] = useState<Library | null>(null)
   const [error, setError] = useState('')
   const [view, setView] = useState<View>(all)
@@ -522,7 +523,7 @@ function App() {
           }}
         />
       )}
-      {dialog?.type === 'settings' && <Settings close={close} />}
+      {dialog?.type === 'settings' && <Settings email={email} close={close} />}
       <div role="status" className={'toast' + (toast ? ' visible' : '')}>
         {toast?.text}
         {toast?.undo && (
@@ -534,4 +535,4 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<SessionGate>{(email) => <App email={email} />}</SessionGate>)

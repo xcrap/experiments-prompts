@@ -3,14 +3,69 @@ import { Box, Check, ChevronDown, Copy, X } from 'lucide-react'
 import type { Kind, Library, Media } from './library'
 
 import { TypeIcon } from './TypeIcon'
+export const unauthorized = 'promptdeck:unauthorized'
 export type Modify = (path: string, method: string, data?: object) => Promise<Library>
+
+// Keep large remote saves below reverse proxy request limits. Encoding once
+// preserves the same multipart fields and file order as a direct local save.
+async function uploadForm(url: string, method: string, data: FormData) {
+  const encoded = new Response(data)
+  const type = encoded.headers.get('Content-Type')!
+  const body = await encoded.blob()
+  const id = crypto.randomUUID()
+  const size = 8 * 1024 * 1024
+  const cancel = () => {
+    void fetch('/api/uploads/' + id, {
+      method: 'DELETE',
+      headers: { 'X-Promptdeck': '1' },
+      keepalive: true,
+    }).catch(() => {})
+  }
+  window.addEventListener('pagehide', cancel)
+  let saved = false
+  try {
+    for (let start = 0; start < body.size; start += size) {
+      const end = Math.min(start + size, body.size)
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'X-Promptdeck': '1',
+          'X-Promptdeck-Upload': id,
+          'X-Promptdeck-Form': type,
+          'X-Promptdeck-Range': `${start}-${end - 1}/${body.size}`,
+        },
+        body: body.slice(start, end, 'application/octet-stream'),
+      })
+      if (!response.ok) return response
+      if (end === body.size && response.status === 200) {
+        saved = true
+        return response
+      }
+      if (response.status !== 202) break
+    }
+    throw Error('Upload interrupted. Save again.')
+  } finally {
+    window.removeEventListener('pagehide', cancel)
+    if (!saved) cancel()
+  }
+}
+
 export async function request(path: string, method = 'GET', data?: object): Promise<Library> {
-  const response = await fetch('/api/' + path, {
-    method,
-    headers: { 'X-Promptdeck': '1' },
-    body: data instanceof FormData ? data : JSON.stringify(data),
-  })
+  const url = '/api/' + path
+  const chunked =
+    data instanceof FormData &&
+    location.protocol === 'https:' &&
+    data.getAll('media').reduce((size, value) => size + (typeof value === 'string' ? 0 : value.size), 0) >
+      64 * 1024 * 1024
+  const response = chunked
+    ? await uploadForm(url, method, data)
+    : await fetch(url, {
+        method,
+        headers: { 'X-Promptdeck': '1' },
+        body: data instanceof FormData ? data : JSON.stringify(data),
+      })
   if (!response.ok) {
+    if (response.status === 401) window.dispatchEvent(new Event(unauthorized))
     const body = await response.json().catch(() => null)
     throw Error(
       body?.error || (response.status === 413 ? 'Upload up to 256 MB at once.' : 'Unable to reach the library.'),
