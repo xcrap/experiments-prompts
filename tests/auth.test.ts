@@ -154,9 +154,22 @@ test('Callback is browser-bound and single use. Sessions persist, bind to the cl
   expect((await request(path, copied)).headers.get('location')).toBe('/?auth=error')
   expect((await request(path + 'x', cookie)).headers.get('location')).toBe('/?auth=error')
   expect(exchanges).toBe(0)
+  const beforeLogin = Date.now()
   const result = await request(path, cookie)
+  const afterLogin = Date.now()
   expect(result.headers.get('location')).toBe('/')
   const token = getCookie(result, sessionCookie)
+  expect(result.headers.getSetCookie().find((v) => v.startsWith(sessionCookie + '='))).toContain('Max-Age=604800;')
+  const week = 7 * 24 * 60 * 60 * 1000
+  const now = Date.now
+  try {
+    Date.now = () => beforeLogin + week - 1
+    expect((await request('/api/library', token)).status).toBe(200)
+    Date.now = () => afterLogin + week
+    expect((await request('/api/library', token)).status).toBe(401)
+  } finally {
+    Date.now = now
+  }
   expect((await request(path, cookie)).headers.get('location')).toBe('/?auth=error')
   expect(exchanges).toBe(1)
   store.close()

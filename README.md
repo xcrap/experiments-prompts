@@ -21,7 +21,7 @@ Your library starts empty. The server stores prompts, attachments and model name
 
 ## Optional Google sign in
 
-For remote access, configure one Google Workspace account. The server checks both the verified email address and the [Workspace domain in the Google ID token](https://developers.google.com/identity/openid-connect/openid-connect). Other accounts in the same organization cannot open the library.
+For remote access, configure one Google Workspace account. The server checks both the verified email address and the [Workspace domain in the Google ID token](https://developers.google.com/identity/openid-connect/openid-connect). Other accounts in the same organization cannot open the library. Each session lasts seven days from sign in. Signing out ends the session immediately.
 
 1. Create a dedicated [Google OAuth client for a web application](https://developers.google.com/identity/protocols/oauth2/web-server). Register the exact redirect URI for your domain, such as `https://prompts.example.com/auth/google/callback`.
 2. Set all five values in the server environment. Replace the examples below with your own values. Keep credentials outside version control. An incomplete configuration prevents startup.
