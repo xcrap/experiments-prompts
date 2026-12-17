@@ -5,20 +5,16 @@
 }
 .mechanism {
   width: 100%;
-  aspect-ratio: 606/320;
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  --angle: var(--position);
 }
 .mechanism::before {
   content: '';
   position: absolute;
-  inset: -25% -10%;
-  background: radial-gradient(closest-side at 36% 52%, #af9fd715, transparent);
+  inset: 0;
+  background: radial-gradient(closest-side at 38% 52%, #b8a9df0e, transparent);
   pointer-events: none;
 }
-.connections,
 .rim {
   position: absolute;
   inset: 0;
@@ -26,171 +22,240 @@
   height: 100%;
   pointer-events: none;
 }
-.connections {
-  color: #54545e;
+.connection {
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  stroke: #c5b8d9;
+  stroke-linecap: round;
+  stroke-width: 1.3;
 }
-.connections .connected {
-  color: #cfb7fd;
-  filter: drop-shadow(0 0 5px #b084fa66);
+.connection.compact {
+  display: none;
+}
+.connection path {
+  stroke-dasharray: 1;
+  animation: trace 0.18s 0.09s cubic-bezier(0.33, 1, 0.68, 1) backwards;
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
 }
 .dial {
-  position: relative;
-  width: 52.805%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
   aspect-ratio: 1;
-  flex: none;
   border-radius: 50%;
-  background: radial-gradient(circle, #131316 0 42%, #1e1e21 55%, transparent 69%);
+  background: radial-gradient(circle, #131316 0 42%, #1c1c20 51%, transparent 64%);
 }
 .rim {
-  filter: drop-shadow(0 7px 8px #0006);
+  filter: drop-shadow(0 1px 1px #0005) drop-shadow(0 8px 10px #0004);
+}
+.turn {
+  transform-origin: center;
+  transform: rotate(var(--angle));
+  transition: transform 0.26s cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 .selector {
-  transform-origin: 160px 160px;
-  transform: rotate(var(--angle));
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  filter: drop-shadow(0 1px 2px #0f0f1240) drop-shadow(1px 3px 6px #0f0f1250);
 }
-.pin {
-  filter: drop-shadow(0 0 4px #b778ff);
-}
-.bezel,
-.cap {
+.cap,
+.index-mark,
+.face {
   position: absolute;
   border-radius: 50%;
 }
-.bezel {
-  inset: 25.5%;
-  background:
-    repeating-radial-gradient(circle, #ffffff0d 0 1px, #00000008 1px 2px),
-    conic-gradient(from 25deg, #f9eee9, #a6a6aa, #ededf2, #aba9ab, #f6f5f8, #b1b1b4, #f9eee9);
-  box-shadow:
-    inset 0 1px 2px #fff,
-    0 1px 1px 2px #101012,
-    0 -2px 13px #ffe2cc20,
-    0 9px 24px #0009;
-}
-.bezel::before {
-  content: '';
-  position: absolute;
-  inset: 10%;
-  border-radius: 50%;
-  background: repeating-conic-gradient(#48484e 0deg 1.15deg, #c8c8cf 1.7deg 3.5deg);
-  box-shadow: 0 2px 7px #0007;
-}
 .cap {
-  inset: 31.5%;
-  color: #2b2b30;
-  background: linear-gradient(145deg, #fff, #d5d5db 64%, #f4f4f6);
-  box-shadow:
-    inset 0 0 0 1px #fff9,
-    inset 0 0 0 3px #c5c5ce,
-    inset 0 0 0 4px #fbfbfd,
-    0 0 0 1px #36363b,
-    0 3px 4px #1119;
-  touch-action: none;
-}
-.cap:before {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  border-radius: inherit;
-  background:
-    repeating-radial-gradient(circle, #fff1 0 1px, #00000005 1px 2px), linear-gradient(136deg, #d9d9dd, #fafafa);
-  border: 1px solid #2222;
-}
-.cap:after {
-  content: '';
-  position: absolute;
   inset: 0;
-  border-radius: inherit;
-  transform: rotate(var(--angle));
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
-  background: radial-gradient(circle at 87% 50%, #6e577b 0 1.5%, #fff 2.4%, transparent 3%);
+  margin: auto;
+  width: 50%;
+  width: round(nearest, 50%, 2px);
+  aspect-ratio: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background:
+    url('./grain.svg'),
+    conic-gradient(
+      from 24deg,
+      #faf0e9,
+      #dedbdb 7%,
+      #bebec4 17%,
+      #a8a7ae 26%,
+      #dddde0 36%,
+      #c7c7cb 43%,
+      #97979e 55%,
+      #c3c4c9 66%,
+      #e0dfe2 77%,
+      #c7c7cd 87%,
+      #faf0e9
+    );
+  box-shadow:
+    inset 0 1px 1px #fff,
+    inset 0 -1px 1px #fff9,
+    0 0 0 1px #101012,
+    0 -2px 14px #ffe2cc13,
+    4px -6px 12px -4px #ffae7730,
+    0 5px 9px #0b0b10aa,
+    0 12px 18px #0005;
+}
+.cap::before {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  box-shadow:
+    0 1px 2px #0008,
+    -1px 4px 7px #0005;
+}
+.face {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: filter 0.15s;
+}
+.index-mark {
+  inset: 0;
+}
+.index-mark::after {
+  content: '';
+  position: absolute;
+  width: 5.5%;
+  height: 1.5%;
+  right: 2%;
+  top: 49.25%;
+  background: #4a4557;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 1px 1px #0f0b1855,
+    0 1px 0 #fffd;
 }
 .cap:focus-visible {
-  outline-offset: 1.75cqw;
+  outline-offset: 2px;
 }
-.cap .lucide {
+.plus-mark {
   position: relative;
-  width: 28%;
-  height: 28%;
-  stroke-width: 1.45;
-  filter: drop-shadow(0 1px 0 white);
+  width: 13%;
+  width: round(nearest, 13%, 2px);
+  aspect-ratio: 1;
+  color: #303139;
 }
-.cap:hover:before {
-  background: #f8f8fb;
+.plus-mark::before,
+.plus-mark::after {
+  content: '';
+  position: absolute;
+  margin: auto;
+  inset: 0;
+  width: 100%;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
 }
-.cap:active {
-  box-shadow:
-    0 0 0 2px #6b6b72,
-    inset 0 2px 6px #0004;
+.plus-mark::after {
+  height: 100%;
+  width: 2px;
+}
+.cap:hover .face {
+  filter: brightness(1.035);
+}
+.mechanism button.cap:active {
+  transform: scale(0.984);
+}
+.cap:active .face {
+  filter: brightness(0.965);
 }
 .dial-type {
   position: absolute;
   translate: -50% -50%;
-  width: 17%;
-  aspect-ratio: 1;
-  color: #aaa9b1;
-  border-radius: 50%;
+  left: var(--x);
+  top: var(--y);
+  width: 22.5%;
+  height: 32%;
+  --direction: var(--bearing);
+  rotate: var(--direction);
+  clip-path: polygon(0 23%, 100% 0, 100% 100%, 0 77%);
+  color: #b7b7c1;
 }
 .dial-type[data-active='true'] {
-  color: #f8f5ff;
-  --ink: #d7bcff;
+  color: #fff;
+  --ink: #e4d7ff;
 }
 .dial-type svg {
-  width: 44%;
-  height: 44%;
+  rotate: calc(-1 * var(--direction));
+  width: 36%;
+  height: auto;
 }
-.targets {
-  width: 38.62%;
-  height: 93%;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-start;
+.dial-type:focus-visible svg {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
 }
 .target {
-  height: 25.5%;
-  width: 90%;
-  gap: 2.1cqw;
-  padding: 0 2.65cqw;
-  border-radius: 2.25cqw;
-  color: #bebdc5;
-  font-size: clamp(14px, 2.7cqw, 18px);
-  font-weight: 490;
+  position: absolute;
+  translate: 0 -50%;
+  left: var(--x);
+  top: var(--y);
+  isolation: isolate;
+  height: 19.5%;
+  width: 33.67%;
+  gap: 2.25cqw;
+  padding-inline: 3.2cqw 2.75cqw;
+  border-radius: 2.1cqw;
+  color: #bcbbc5;
+  font-size: clamp(13px, 2.7cqw, 18px);
+  font-weight: 480;
   letter-spacing: -0.02em;
-  border: 1px solid #ffffff0f;
-  background: linear-gradient(115deg, #2c2c31, #232326);
+  white-space: nowrap;
+  background: linear-gradient(115deg, #2c2c31, #242427);
   box-shadow:
-    inset 0 1px 0 #ffffff09,
-    0 7px 13px #0002;
+    inset 0 1px 0 #ffffff0b,
+    inset 0 0 0 1px #ffffff06,
+    0 1px 2px #09090c30,
+    0 6px 12px #09090c20;
 }
-.target:nth-child(2) {
-  margin-left: 9%;
+.target::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  border-radius: inherit;
+  z-index: -1;
+  background:
+    linear-gradient(115deg, #3e3d45, #303036 85%) padding-box,
+    linear-gradient(100deg, #cfc0e699, #ffffff15 73%, #ffffff0a) border-box;
+  border: 1px solid transparent;
+  transition: opacity 0.18s;
 }
 .target .type-glyph {
-  color: #a5a4af;
   width: 4cqw;
   height: 4cqw;
+  opacity: 0.8;
 }
 .target .lucide {
   margin-left: auto;
-  color: #72717e;
+  width: 2.6cqw;
+  opacity: 0;
+  color: #decff5;
+  transition: opacity 0.15s;
 }
 .target[data-active='true'] {
-  background: linear-gradient(117deg, #39373f, #323137 60%, #2b2a31);
-  border-color: #c5b2f552;
   color: #fff;
-  --ink: #d8b8ff;
+  --ink: #ddc6ff;
   box-shadow:
-    inset 0 1px 0 #ffffff14,
-    0 10px 24px #0004,
-    0 0 24px #bb8bfa09;
+    0 2px 4px #0b0b0d45,
+    0 13px 22px #09090c36;
 }
-.target[data-active='true'] .type-glyph {
-  color: #ebebef;
+.target[data-active='true'] :is(.type-glyph, .lucide),
+.target[data-active='true']::before {
+  opacity: 1;
 }
-.target[data-active='true'] .lucide {
-  color: #dfcdfa;
+.mechanism button.target:active {
+  transform: none;
+  filter: brightness(0.92);
 }
 .dial-keys {
   display: flex;
@@ -198,7 +263,7 @@
   align-items: center;
   justify-content: center;
   margin-top: 6cqw;
-  color: #9796a1;
+  color: #a4a3ab;
   font-size: 12px;
 }
 .dial-keys kbd {
@@ -219,43 +284,71 @@ dialog.dial-picker {
   background: radial-gradient(ellipse at 38% 38%, #27272c, #18181b 75%);
 }
 .dial-picker .composer {
+  width: min(618px, calc(100% - var(--pad) * 2));
   margin-block: 28px 42px;
 }
 @container (max-width:470px) {
   .mechanism {
-    aspect-ratio: auto;
-    flex-direction: column;
-    gap: 18px;
+    --angle: calc(90deg - var(--position));
+    width: min(100%, 356px);
+    margin-inline: auto;
   }
-  .connections,
+  .connection,
   .dial-keys {
     display: none;
   }
+  .connection.compact {
+    display: block;
+  }
   .dial {
-    width: min(61cqw, 220px);
+    width: calc(320 / 438 * 100%);
+    height: auto;
+    left: 50%;
+    translate: -50% 0;
+  }
+  /* Split the scale into two mirror images above the three controls. */
+  .ticks path:nth-child(-n + 20) {
+    transform-origin: center;
+    transform: rotate(-116deg);
+  }
+  .ticks path:nth-child(21) {
+    display: none;
+  }
+  .dial-type {
+    left: var(--y);
+    top: var(--x);
+    --direction: calc(90deg - var(--bearing));
+  }
+  .dial-type svg {
+    width: 41%;
   }
   .targets {
-    width: min(100%, 310px);
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+    justify-items: center;
   }
   .target {
-    margin: 0 !important;
-    width: 100%;
-    height: auto;
-    flex-direction: column;
-    gap: 10px;
-    font-size: 12px;
-    line-height: 1.2;
-    padding: 14px 0;
-    border-radius: 13px;
+    position: relative;
+    inset: auto;
+    translate: none;
+    width: calc(100% - 8px);
+    height: 52px;
+    gap: 7px;
+    font-size: 13px;
+    padding: 0;
+    border-radius: 12px;
+  }
+  .target::before {
+    background:
+      linear-gradient(160deg, #3e3d45, #303036 85%) padding-box,
+      linear-gradient(175deg, #cfc0e699, #ffffff15 73%, #ffffff0a) border-box;
   }
   .target .type-glyph {
-    width: 24px;
-    height: 24px;
+    width: 19px;
+    height: 19px;
   }
-  .target .lucide {
+  .target .lucide,
+  .target .suffix {
     display: none;
   }
 }

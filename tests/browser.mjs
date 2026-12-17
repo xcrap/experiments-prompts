@@ -6,6 +6,35 @@ import { join } from 'node:path'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
 
+async function checkConnections(dial) {
+  for (const kind of ['Text', 'Image', 'Video']) {
+    const option = dial.getByRole('button', { name: kind + ' prompt', exact: true })
+    await option.hover()
+    await dial.getByRole('button', { name: 'Create ' + kind.toLowerCase() + ' prompt' }).waitFor()
+    const links = dial.locator('.connection:visible path')
+    assert.equal(await links.count(), 1)
+    const result = await links.evaluate(async (line) => {
+      await Promise.allSettled(document.getAnimations().map((a) => a.finished))
+      const dial = line.closest('.mechanism')
+      const edge = dial.querySelector('.selector path:last-child')
+      const button = dial.querySelector('.target[data-active=true]').getBoundingClientRect()
+      const compact = line.closest('svg').classList.contains('compact')
+      const at = (path, t) => path.getPointAtLength(path.getTotalLength() * t).matrixTransform(path.getScreenCTM())
+      const rim = at(edge, 0.5)
+      const start = at(line, 0)
+      const end = at(line, 1)
+      return {
+        start: Math.hypot(start.x - rim.x, start.y - rim.y),
+        end: compact
+          ? Math.hypot(end.x - button.left - button.width / 2, end.y - button.top)
+          : Math.hypot(end.x - button.left, end.y - button.top - button.height / 2),
+      }
+    })
+    // The line overlaps each edge by up to one SVG unit to prevent a hairline gap.
+    assert.ok(result.start < 1.5 && result.end < 1.5, kind + ' connector ' + JSON.stringify(result))
+  }
+}
+
 const root = mkdtempSync(join(tmpdir(), 'promptdeck-browser-'))
 const compiled = process.env.TEST_BUILD === '1'
 const safari = process.env.BROWSER === 'webkit'
@@ -48,6 +77,19 @@ try {
   assert.equal(await selectedKind(), 'Video')
   await page.keyboard.press('Escape')
   await click('All')
+  await page.setViewportSize({ width: 976, height: 922 })
+  await checkConnections(page.locator('.blank-library'))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await checkConnections(page.locator('.blank-library'))
+  await click('Choose prompt type')
+  await checkConnections(page.locator('.dial-picker'))
+  assert.equal(await page.locator('.dial-picker').evaluate((el) => el.scrollWidth <= el.clientWidth), true)
+  await page.keyboard.press('ArrowLeft')
+  await page.locator('.dial-picker .cap').click()
+  assert.equal(await selectedKind(), 'Image')
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1366, height: 840 })
+  await page.getByRole('button', { name: 'New text prompt', exact: true }).hover()
   const cap = await btn('Create text prompt').boundingBox()
   await page.mouse.move(cap.x + cap.width / 2, cap.y + cap.height / 2)
   await page.mouse.down()
@@ -113,6 +155,7 @@ try {
   await click('All')
   assert.equal(await page.locator('article').count(), 3)
   await click('Choose prompt type')
+  await checkConnections(page.locator('.dial-picker'))
   await click('Video prompt')
   assert.equal(await selectedKind(), 'Video')
   await page.keyboard.press('Escape')
