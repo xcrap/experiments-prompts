@@ -6,6 +6,54 @@ import { join } from 'node:path'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
 
+// Exercise the browser gate without a real Google account or production data.
+// The signed token exchange and session authorization are covered in auth.test.ts.
+async function checkSignIn(browser, url) {
+  const context = await browser.newContext({ viewport: { width: 976, height: 922 } })
+  context.setDefaultTimeout(5000)
+  let signedIn = false
+  let reads = 0
+  let expired = false
+  await context.route('**/api/session', (route) =>
+    route.fulfill({
+      json: { required: true, authenticated: signedIn, email: signedIn ? 'owner@example.test' : null },
+    }),
+  )
+  await context.route('**/api/library', (route) => {
+    reads++
+    return expired ? route.fulfill({ status: 401, json: { error: 'Sign in required.' } }) : route.continue()
+  })
+  await context.route('**/auth/logout', (route) => {
+    const request = route.request()
+    signedIn = request.method() !== 'POST' || request.headers()['x-promptdeck'] !== '1'
+    return route.fulfill({ status: signedIn ? 403 : 200, json: { ok: !signedIn } })
+  })
+  const page = await context.newPage()
+  const login = page.getByRole('link', { name: 'Sign in with Google' })
+  await page.goto(url)
+  assert.equal(await login.getAttribute('href'), '/auth/google')
+  await page.goto(new URL('/?auth=denied', url).href)
+  assert.match(await page.getByRole('alert').innerText(), /no access/)
+  assert.equal(reads, 0)
+  signedIn = true
+  const other = await context.newPage()
+  await Promise.all([page.goto(url), other.goto(url)])
+  await other.locator('.blank-library').waitFor()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByText('owner@example.test').waitFor()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await login.waitFor()
+  await other.getByRole('link', { name: 'Sign in with Google' }).waitFor()
+  assert.equal(signedIn, false)
+  assert.equal(await other.locator('.app').count(), 0)
+  signedIn = true
+  expired = true
+  await page.reload()
+  await login.waitFor()
+  assert.match(await page.getByRole('alert').innerText(), /expired/)
+  await context.close()
+}
+
 async function checkConnections(dial) {
   for (const kind of ['Text', 'Image', 'Video']) {
     const option = dial.getByRole('button', { name: kind + ' prompt', exact: true })
@@ -52,6 +100,7 @@ try {
     ...(!safari && { channel: process.env.CHANNEL || 'chrome' }),
     executablePath: process.env.BROWSER_PATH || undefined,
   })
+  await checkSignIn(browser, url)
   const page = await browser.newPage({ viewport: { width: 1366, height: 840 } })
   page.setDefaultTimeout(5000)
   const errors = []
@@ -199,7 +248,7 @@ try {
   assert.equal(await page.locator('article').count(), 3)
   assert.deepEqual(errors, [])
   console.log(
-    'Passed empty launch, dial, type filters, creation, playback, editing, search, categories, labels, favorites, Trash and mobile checks.',
+    'Passed sign in, sign out, empty launch, dial, type filters, creation, playback, editing, search, categories, labels, favorites, Trash and mobile checks.',
   )
 } finally {
   await browser?.close()
