@@ -91,6 +91,33 @@ test('Text templates retain indentation and get a title from the first line', as
   expect(saved.title).toBe('Write the response for [audience].')
   expect(saved.body).toBe(body)
 })
+test('Notes survive upgrades, restarts and older clients, and can be cleared explicitly', async () => {
+  await store.save(form(draft, image()))
+  const prompt = store.read().prompts[0]
+  store.close()
+  const db = new Database(join(dir, 'library.sqlite'))
+  db.exec('ALTER TABLE prompts DROP COLUMN notes; PRAGMA user_version=2')
+  db.close()
+  store = openLibrary(dir)
+  expect(store.read().prompts).toEqual([{ ...prompt, notes: '' }])
+
+  const attachment = prompt.media[0].id
+  const notes = 'Camera settings\n  Lens: 50 mm\n'
+  await store.save(form({ ...prompt, notes }, attachment), prompt.id)
+  store.close()
+  store = openLibrary(dir)
+  const saved = store.read().prompts[0]
+  expect(saved.notes).toBe(notes)
+  expect(saved.body).toBe(prompt.body)
+  await store.save(form({ ...draft, updated: saved.updated }, attachment), prompt.id)
+  const edited = store.read().prompts[0]
+  expect(edited.notes).toBe(notes)
+  const invalid = await req('api/prompts/' + prompt.id, 'PUT', form({ ...edited, notes: 12 }, attachment))
+  expect(invalid.status).toBe(400)
+  await store.save(form({ ...edited, notes: '' }, attachment), prompt.id)
+  expect(store.read().prompts[0].notes).toBe('')
+  expect(store.read().prompts[0].media).toEqual(prompt.media)
+})
 test('Categories keep prompts on removal and prevent duplicate names', async () => {
   store.category({ id: '', name: 'Tests', color: '#ffeebb' })
   expect(() => store.category({ id: '', name: 'tests', color: '#ffffff' })).toThrow()

@@ -1516,15 +1516,20 @@ dialog.editor {
   color: #acabb7;
 }
 .editor .details-pane .control,
+.editor .details-pane textarea,
 .editor .details-pane select {
   background: #202024;
   border-color: #ffffff12;
   font-size: 13px;
 }
+.editor .details-pane textarea {
+  min-height: 80px;
+}
 .editor .details-pane input:not([type='file']) {
   font-size: 13px;
 }
 .editor .details-pane .control:focus-within,
+.editor .details-pane textarea:focus,
 .editor .details-pane select:focus {
   border-color: #b396e8a8;
 }
@@ -1581,6 +1586,7 @@ dialog.editor {
     height: 34px;
   }
   .editor .details-pane input:not([type='file']),
+  .editor .details-pane textarea,
   .editor .details-pane select {
     font-size: 16px;
   }
@@ -1642,6 +1648,25 @@ dialog.editor {
   font-size: 15px;
   line-height: 1.7;
   color: #e3e3ea;
+}
+.prompt-notes {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.prompt-notes h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 7px;
+  font-size: 13px;
+  font-weight: 530;
+  letter-spacing: -0.01em;
+}
+.prompt-notes svg {
+  color: var(--violet);
+}
+.prompt-notes p {
+  white-space: pre-wrap;
 }
 .settings {
   gap: 22px;

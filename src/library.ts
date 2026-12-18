@@ -26,6 +26,7 @@ export interface Media {
 export interface Draft {
   title: string
   body: string
+  notes: string
   model: string
   kind: Kind
   category: string | null

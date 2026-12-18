@@ -9,6 +9,7 @@ import {
   ImagePlus,
   Pencil,
   RotateCcw,
+  StickyNote,
   Trash2,
   X,
   Paperclip,
@@ -330,7 +331,7 @@ function ModelInput({ value, change, models }: { value: string; change: (s: stri
 
 interface EditorProps extends Close {
   prompt?: Prompt
-  initial: Omit<Draft, 'title' | 'body'>
+  initial: Omit<Draft, 'title' | 'body' | 'notes'>
   categories: Category[]
   labels: string[]
   models: string[]
@@ -338,7 +339,7 @@ interface EditorProps extends Close {
   saved: (kind: Draft['kind']) => void
 }
 export function Editor({ prompt, categories, initial, labels, models, modify, close, saved }: EditorProps) {
-  const [draft, setDraft] = useState<Draft>(prompt || { ...initial, title: '', body: '' })
+  const [draft, setDraft] = useState<Draft>(prompt || { ...initial, title: '', body: '', notes: '' })
   const [items, setItems] = useState<Item[]>(
     () => prompt?.media.map((file) => ({ file, url: mediaUrl(file), video: isVideo(file) })) || [],
   )
@@ -401,6 +402,7 @@ export function Editor({ prompt, categories, initial, labels, models, modify, cl
       JSON.stringify({
         title: draft.title,
         body: draft.body,
+        notes: draft.notes,
         model: draft.model,
         kind: draft.kind,
         category: draft.category,
@@ -591,6 +593,16 @@ export function Editor({ prompt, categories, initial, labels, models, modify, cl
               value={label}
               change={setLabel}
             />
+            <label>
+              Notes
+              <textarea
+                rows={3}
+                maxLength={200000}
+                placeholder="Settings, variations, results…"
+                value={draft.notes}
+                onChange={(e) => update({ notes: e.target.value })}
+              />
+            </label>
           </div>
         </fieldset>
         {error && (
@@ -706,6 +718,15 @@ export function Viewer({
           )}
         </div>
         {p.body && <p className="full-prompt">{p.body}</p>}
+        {p.notes && (
+          <section className="prompt-notes">
+            <h2>
+              <StickyNote size={15} aria-hidden="true" />
+              Notes
+            </h2>
+            <p>{p.notes}</p>
+          </section>
+        )}
         {!!p.labels.length && (
           <div className="labels">
             {p.labels.map((l) => (

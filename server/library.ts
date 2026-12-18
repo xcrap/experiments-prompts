@@ -62,7 +62,8 @@ export function openLibrary(root: string) {
       id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, kind TEXT NOT NULL,
       model TEXT NOT NULL, category TEXT REFERENCES categories(id) ON DELETE SET NULL,
       labels TEXT NOT NULL, favorite INTEGER NOT NULL,
-      created INTEGER NOT NULL, updated INTEGER NOT NULL, trashed INTEGER
+      created INTEGER NOT NULL, updated INTEGER NOT NULL, trashed INTEGER,
+      notes TEXT NOT NULL DEFAULT ''
     ) STRICT;
     CREATE TABLE IF NOT EXISTS attachments (
       id TEXT PRIMARY KEY, prompt TEXT NOT NULL REFERENCES prompts(id) ON DELETE CASCADE,
@@ -83,13 +84,14 @@ export function openLibrary(root: string) {
   }
   function saveRow(p: Prompt) {
     db.query(
-      `INSERT INTO prompts (id,title,body,kind,model,category,labels,favorite,created,updated,trashed) VALUES(?,?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(id) DO UPDATE SET title=excluded.title,body=excluded.body,kind=excluded.kind,
+      `INSERT INTO prompts (id,title,body,notes,kind,model,category,labels,favorite,created,updated,trashed) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET title=excluded.title,body=excluded.body,notes=excluded.notes,kind=excluded.kind,
       model=excluded.model,category=excluded.category,labels=excluded.labels,updated=excluded.updated`,
     ).run(
       p.id,
       p.title,
       p.body,
+      p.notes,
       p.kind,
       p.model,
       p.category,
@@ -109,7 +111,7 @@ export function openLibrary(root: string) {
   const obsolete = db
     .transaction(() => {
       const version = db.query<{ user_version: number }, []>('PRAGMA user_version').get()!.user_version
-      if (version >= 2) return []
+      if (version >= 3) return []
       let removed: Media[] = []
       if (version === 1) {
         removed = db
@@ -128,7 +130,10 @@ export function openLibrary(root: string) {
           AND NOT EXISTS (SELECT 1 FROM prompts WHERE category=categories.id);
       `)
       }
-      db.exec('PRAGMA user_version=2')
+      if (!db.query("SELECT 1 FROM pragma_table_info('prompts') WHERE name='notes'").get()) {
+        db.exec("ALTER TABLE prompts ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
+      }
+      db.exec('PRAGMA user_version=3')
       return removed
     })
     .immediate()
@@ -179,10 +184,14 @@ export function openLibrary(root: string) {
     const input = parse(String(form.get('prompt')))
     check(kinds.includes(input.kind), 'Choose a prompt type.')
     check(Array.isArray(input.labels) && input.labels.length <= 50, 'Use up to 50 labels.')
+    const old = id ? find(id) : null
+    // Older tabs omit notes when editing. Only an explicit empty field clears them.
+    const notes = input.notes === undefined ? (old?.notes ?? '') : input.notes
     const draft: Draft = {
       title: string(input.title, 160, 'title'),
       // Preserve indentation when users paste code or templates.
       body: string(input.body, 200000, 'prompt') ? input.body : '',
+      notes: string(notes, 200000, 'notes') ? notes : '',
       kind: input.kind,
       model: string(input.model, 100, 'model'),
       category: input.category || null,
@@ -193,7 +202,6 @@ export function openLibrary(root: string) {
     const parts = form.getAll('media')
     check(parts.length <= 32, 'Use up to 32 attachments.')
     check(draft.body || parts.length, 'Add prompt text or at least one attachment.')
-    const old = id ? find(id) : null
     const before = id ? listMedia(id) : []
     const media: Media[] = []
     const added: Media[] = []

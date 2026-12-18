@@ -111,6 +111,7 @@ try {
   const btn = (name) => page.getByRole('button', { name, exact: true })
   const click = (name) => btn(name).click()
   const field = (name) => page.getByLabel(name, { exact: true })
+  const notesField = page.getByRole('textbox', { name: 'Notes', exact: true })
   const first = page.locator('article').first()
   await page.goto(url)
   await page.getByText('Create your first prompt').waitFor()
@@ -149,6 +150,8 @@ try {
   assert.equal(await selectedKind(), 'Image')
   await field('Title').fill('Mixed media')
   await field('Prompt').fill('Track an arc over the water.')
+  const notes = 'Use the second take.\n  Keep the original framing.'
+  await notesField.fill(notes)
   await field('Category').selectOption('new')
   await field('Name').fill('Film studies')
   await click('Mint')
@@ -170,6 +173,18 @@ try {
   assert.match(await viewer.innerText(), /Film studies/)
   assert.match(await viewer.innerText(), /#ocean/)
   assert.match(await viewer.innerText(), /#moody/)
+  assert.equal(await viewer.locator('.prompt-notes p').textContent(), notes)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (value) => {
+          window.copiedText = value
+        },
+      },
+    })
+  })
+  await viewer.getByRole('button', { name: 'Copy prompt' }).click()
+  assert.equal(await page.evaluate(() => window.copiedText), 'Track an arc over the water.')
   const video = page.locator('.stage video')
   await video.evaluate(async (el) => {
     el.muted = true
@@ -179,6 +194,8 @@ try {
   await click('frame.jpg')
   await page.waitForFunction(() => document.querySelector('.stage img')?.naturalWidth > 0)
   await click('Edit')
+  assert.equal(await notesField.inputValue(), notes)
+  await notesField.fill('Use a soft vignette.')
   await click('Remove clip.mp4')
   await page.getByRole('textbox', { name: 'Prompt', exact: true }).fill('Revised text')
   await click('Save changes')
@@ -203,6 +220,12 @@ try {
   }
   await click('All')
   assert.equal(await page.locator('article').count(), 3)
+  await field('Search prompts').fill('VIGNETTE')
+  assert.equal(await page.locator('article').count(), 1)
+  await click('Mixed media')
+  assert.equal(await viewer.locator('.prompt-notes p').innerText(), 'Use a soft vignette.')
+  await page.keyboard.press('Escape')
+  await click('Clear search')
   await click('Choose prompt type')
   await checkConnections(page.locator('.dial-picker'))
   await click('Video prompt')
@@ -234,6 +257,15 @@ try {
   await page.setViewportSize({ width: 375, height: 720 })
   await click('Video')
   await btn('Video entry').waitFor()
+  await click('Video entry')
+  assert.equal(await viewer.locator('.prompt-notes').count(), 0)
+  await click('Edit')
+  await notesField.fill('Color grade first.')
+  await click('Save changes')
+  await page.locator('.editor').waitFor({ state: 'hidden' })
+  await click('Video entry')
+  assert.equal(await viewer.locator('.prompt-notes p').innerText(), 'Color grade first.')
+  await page.keyboard.press('Escape')
   assert.equal(await page.locator('article').count(), 1)
   await click('Show navigation')
   await page.getByRole('button', { name: /^Favorites/ }).click()
@@ -248,7 +280,7 @@ try {
   assert.equal(await page.locator('article').count(), 3)
   assert.deepEqual(errors, [])
   console.log(
-    'Passed sign in, sign out, empty launch, dial, type filters, creation, playback, editing, search, categories, labels, favorites, Trash and mobile checks.',
+    'Passed sign in, sign out, empty launch, dial, type filters, creation, playback, editing, notes, copying, search, categories, labels, favorites, Trash and mobile checks.',
   )
 } finally {
   await browser?.close()

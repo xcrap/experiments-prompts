@@ -43,8 +43,9 @@ For remote access, configure one Google Workspace account. The server checks bot
 2. Use **All**, **Text**, **Image** and **Video** to switch views instantly. **New prompt** and the **N** shortcut start a prompt of the selected type.
 3. Select a model or type any name. Create a category from the category picker, and press **Enter** after each label.
 4. Drop, paste or browse for multiple images and videos. Select a thumbnail to use it as the cover. Press **⌘ Enter** on macOS or **Ctrl Enter** on other platforms to save.
-5. Use **/** to search across titles, prompts, models, categories, labels and filenames. Switch to list view for a denser layout.
-6. Star a prompt to keep it in Favorites. Deleted prompts stay in Trash until you restore or permanently delete them.
+5. Add optional **Notes** for settings, variations or results. Notes stay separate when you copy a prompt.
+6. Use **/** to search across titles, prompts, notes, models, categories, labels and filenames. Switch to list view for a denser layout.
+7. Star a prompt to keep it in Favorites. Deleted prompts stay in Trash until you restore or permanently delete them.
 
 Each prompt supports up to 32 attachments. Each save accepts up to 256 MB of new files. Supported formats include JPEG, PNG, GIF, WebP, AVIF, MP4, MOV and WebM. Playback depends on your browser's codecs. You can download the original file from the prompt viewer.
 

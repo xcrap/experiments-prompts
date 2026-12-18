@@ -120,6 +120,7 @@ function App({ email }: { email: string | null }) {
       [
         p.title,
         p.body,
+        p.notes,
         p.model,
         p.kind,
         ...p.labels.map((l) => '#' + l),
